@@ -5,6 +5,7 @@
 * Fixed functions, projections and equality to read array-like objects by their elements.
 * Fixed list functions and flatten to accept array-like objects.
 * Fixed empty array-like objects to be falsy.
+* Fixed length() and reverse() to read objects with __toString() as strings.
 * Changed array-like objects that are not Traversable to error when their elements are listed.
 
 ## 2.10.0 - 2026-11-17
