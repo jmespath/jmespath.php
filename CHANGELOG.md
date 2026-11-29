@@ -6,6 +6,7 @@
 * Fixed list functions and flatten to accept array-like objects.
 * Fixed empty array-like objects to be falsy.
 * Fixed length() and reverse() to read objects with __toString() as strings.
+* Fixed to_string() to encode array-like objects by their elements.
 * Changed array-like objects that are not Traversable to error when their elements are listed.
 * Improved the performance of flatten on large arrays.
 

@@ -253,12 +253,61 @@ class FnDispatcher
             return $v;
         } elseif (is_object($v)
             && !($v instanceof \JsonSerializable)
+            && !($v instanceof \ArrayAccess && $v instanceof \Countable)
             && method_exists($v, '__toString')
         ) {
             return (string) $v;
         }
 
-        return json_encode($v);
+        return json_encode(self::listed($v));
+    }
+
+    /**
+     * json_encode() would write an array-like object's properties. Values
+     * that hold no such object are returned as they are, not copied.
+     */
+    private static function listed($value, &$changed = false)
+    {
+        $changed = false;
+
+        if ($value instanceof \JsonSerializable) {
+            return $value;
+        } elseif (is_array($value)) {
+            $elements = $value;
+        } elseif ($value instanceof \stdClass) {
+            $elements = get_object_vars($value);
+        } elseif ($value instanceof \ArrayAccess && $value instanceof \Countable) {
+            $elements = Utils::toArray($value);
+            $changed = true;
+        } else {
+            return $value;
+        }
+
+        $listed = [];
+        foreach ($elements as $key => $element) {
+            if (is_array($element) || is_object($element)) {
+                $result = self::listed($element, $elementChanged);
+                if ($elementChanged) {
+                    $listed[$key] = $result;
+                }
+            }
+        }
+
+        if ($listed !== []) {
+            // Assigning to a referenced element would change the caller's value.
+            $copy = [];
+            foreach ($elements as $key => $element) {
+                $copy[$key] = array_key_exists($key, $listed) ? $listed[$key] : $element;
+            }
+            $elements = $copy;
+            $changed = true;
+        }
+
+        if (!$changed) {
+            return $value;
+        }
+
+        return $value instanceof \stdClass ? (object) $elements : $elements;
     }
 
     private function fn_to_number(array $args)
