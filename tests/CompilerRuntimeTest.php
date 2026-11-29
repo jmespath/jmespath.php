@@ -30,7 +30,7 @@ class CompilerRuntimeTest extends TestCase
     {
         $this->assertSame(
             'jmespath_' . md5(
-                'jmespath:' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . ':7:foo.bar'
+                'jmespath:' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . ':8:foo.bar'
             ),
             CompilerRuntime::functionName('foo.bar')
         );
@@ -179,6 +179,25 @@ class CompilerRuntimeTest extends TestCase
         }
     }
 
+    public function testRuntimesUseJmesPathTruthinessForEmptyArrayLikeObjects(): void
+    {
+        $dir = $this->createTempDir();
+        $empty = new _TestArrayLike();
+        $full = new _TestArrayLike([0]);
+        $data = ['empty' => $empty, 'values' => [$empty, new \ArrayObject(), $full], 'fallback' => 'x'];
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertSame('x', $runtime('empty || fallback', $data));
+                $this->assertSame($empty, $runtime('empty && fallback', $data));
+                $this->assertTrue($runtime('!empty', $data));
+                $this->assertSame([$full], $runtime('values[?@]', $data));
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
     public function testRuntimesTreatFloatZeroAsTruthy(): void
     {
         $dir = $this->createTempDir();
@@ -227,6 +246,33 @@ class CompilerRuntimeTest extends TestCase
         try {
             foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
                 $this->assertTrue($runtime('`1` == `1.0`', null));
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
+    public function testRuntimesCompareArrayLikeObjectsByTheirElements(): void
+    {
+        $dir = $this->createTempDir();
+        $data = [
+            'hash' => new _TestArrayLike(['a' => 1, 'b' => new _TestArrayLike(['c' => 2])]),
+            'list' => new _TestArrayLike([1, 2]),
+            'empty' => new _TestArrayLike(),
+            'object' => new \stdClass(),
+        ];
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertTrue($runtime('hash == `{"b": {"c": 2}, "a": 1}`', $data));
+                $this->assertFalse($runtime('hash == `{"a": 1}`', $data));
+                $this->assertFalse($runtime('hash != `{"a": 1, "b": {"c": 2}}`', $data));
+                $this->assertTrue($runtime('list == `[1, 2]`', $data));
+                $this->assertTrue($runtime('`[1, 2]` == list', $data));
+                $this->assertFalse($runtime('list == `[2, 1]`', $data));
+                $this->assertTrue($runtime('empty == `{}`', $data));
+                $this->assertTrue($runtime('empty == object', $data));
+                $this->assertTrue($runtime('contains([hash, list], `[1, 2]`)', $data));
             }
         } finally {
             $this->removeTempDir($dir);
@@ -288,6 +334,45 @@ class CompilerRuntimeTest extends TestCase
         }
     }
 
+    public function testRuntimesProjectElementsOfArrayLikeObjects(): void
+    {
+        $dir = $this->createTempDir();
+        $data = new _TestArrayLike([
+            'hash' => new _TestArrayLike(['a' => ['c' => 1], 'b' => ['c' => 2]]),
+            'list' => new _TestArrayLike([1, 2, 3]),
+        ]);
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertSame([1, 2], $runtime('hash.*.c', $data));
+                $this->assertSame([1, 2, 3], $runtime('list[*]', $data));
+                $this->assertSame([2, 3], $runtime('list[?@ > `1`]', $data));
+                $this->assertSame([1], $runtime('*.a.c', $data));
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
+    public function testRuntimesFlattenArrayLikeObjects(): void
+    {
+        $dir = $this->createTempDir();
+        $hash = new _TestArrayLike(['a' => 1]);
+        $data = [
+            'lists' => new _TestArrayLike([new _TestArrayLike([1, 2]), [3], new _TestArrayLike(), 4]),
+            'hashes' => new _TestArrayLike([$hash]),
+        ];
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertSame([1, 2, 3, 4], $runtime('lists[]', $data));
+                $this->assertSame([$hash], $runtime('hashes[]', $data));
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
     public function testRuntimesEvaluateSubexpressionsOfNull(): void
     {
         $dir = $this->createTempDir();
@@ -319,6 +404,90 @@ class CompilerRuntimeTest extends TestCase
                 }
 
                 $this->assertSame('Undefined variable: $foo', $message);
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
+    public function testRuntimesApplyFunctionsToElementsOfArrayLikeObjects(): void
+    {
+        $dir = $this->createTempDir();
+        $first = new _TestArrayLike(['n' => 1]);
+        $second = new _TestArrayLike(['n' => 2]);
+        $data = [
+            'hash' => new _TestArrayLike(['a' => 1, 'b' => 2]),
+            'list' => new _TestArrayLike([3, 1, 2]),
+            'strings' => new _TestArrayLike(['b', 'a']),
+            'hashes' => new _TestArrayLike([$second, $first]),
+            'empty' => new _TestArrayLike(),
+        ];
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertSame(['a', 'b'], $runtime('keys(hash)', $data));
+                $this->assertSame([], $runtime('keys(empty)', $data));
+                $this->assertSame([1, 2], $runtime('values(hash)', $data));
+                $this->assertSame([3, 1, 2], $runtime('values(list)', $data));
+                $this->assertSame(2, $runtime('length(hash)', $data));
+                $this->assertSame(3, $runtime('length(list)', $data));
+                $this->assertSame(['a' => 1, 'b' => 3], $runtime('merge(hash, `{"b": 3}`)', $data));
+                $this->assertSame(2, $runtime('avg(list)', $data));
+                $this->assertSame(6, $runtime('sum(list)', $data));
+                $this->assertSame(0, $runtime('sum(empty)', $data));
+                $this->assertSame(3, $runtime('max(list)', $data));
+                $this->assertSame(1, $runtime('min(list)', $data));
+                $this->assertSame($second, $runtime('max_by(hashes, &n)', $data));
+                $this->assertSame($first, $runtime('min_by(hashes, &n)', $data));
+                $this->assertSame([1, 2, 3], $runtime('sort(list)', $data));
+                $this->assertSame([$first, $second], $runtime('sort_by(hashes, &n)', $data));
+                $this->assertSame([2, 1, 3], $runtime('reverse(list)', $data));
+                $this->assertSame('b,a', $runtime("join(',', strings)", $data));
+                $this->assertSame('', $runtime("join(',', empty)", $data));
+                $this->assertTrue($runtime('contains(list, `2`)', $data));
+                $this->assertFalse($runtime('contains(list, `4`)', $data));
+                $this->assertSame([2, 1], $runtime('map(&n, hashes)', $data));
+                $this->assertSame($data['list'], $runtime('to_array(list)', $data));
+            }
+        } finally {
+            $this->removeTempDir($dir);
+        }
+    }
+
+    public function testRuntimesOnlyListArrayLikeObjectsThatAreTraversable(): void
+    {
+        $dir = $this->createTempDir();
+        $data = [
+            'hash' => new _TestArrayAccess(['a' => 1]),
+            'list' => new _TestArrayAccess([1, 2, 3]),
+        ];
+        $expressions = ['hash.*', 'list[*]', 'list[]', 'keys(hash)', 'sum(list)', 'hash == `{"a": 1}`'];
+
+        try {
+            foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
+                $this->assertSame(1, $runtime('hash.a', $data));
+                $this->assertSame(3, $runtime('list[-1]', $data));
+                $this->assertSame([1, 2], $runtime('list[0:2]', $data));
+                $this->assertSame('object', $runtime('type(hash)', $data));
+                $this->assertSame(1, $runtime('length(hash)', $data));
+                $this->assertSame(3, $runtime('length(list)', $data));
+
+                foreach ($expressions as $expression) {
+                    $message = null;
+
+                    try {
+                        $runtime($expression, $data);
+                    } catch (\InvalidArgumentException $e) {
+                        $message = $e->getMessage();
+                    }
+
+                    $this->assertSame(
+                        'Unable to list the elements of ' . _TestArrayAccess::class
+                            . '. Array-like objects must be Traversable',
+                        $message,
+                        $expression
+                    );
+                }
             }
         } finally {
             $this->removeTempDir($dir);
@@ -402,5 +571,42 @@ class CompilerRuntimeTest extends TestCase
             @unlink($file);
         }
         @rmdir($dir);
+    }
+}
+
+class _TestArrayAccess implements \ArrayAccess, \Countable
+{
+    protected $items;
+
+    public function __construct(array $items = [])
+    {
+        $this->items = $items;
+    }
+
+    public function offsetExists($offset): bool
+    {
+        return isset($this->items[$offset]);
+    }
+
+    #[\ReturnTypeWillChange]
+    public function offsetGet($offset)
+    {
+        return $this->items[$offset];
+    }
+
+    public function offsetSet($offset, $value): void {}
+    public function offsetUnset($offset): void {}
+
+    public function count(): int
+    {
+        return count($this->items);
+    }
+}
+
+class _TestArrayLike extends _TestArrayAccess implements \IteratorAggregate
+{
+    public function getIterator(): \Iterator
+    {
+        return new \ArrayIterator($this->items);
     }
 }

@@ -112,13 +112,16 @@ class FnDispatcher
     private function fn_keys(array $args)
     {
         $this->validate('keys', $args, [['object']]);
-        return array_keys((array) $args[0]);
+        return array_keys($args[0]);
     }
 
     private function fn_length(array $args)
     {
-        $this->validate('length', $args, [['string', 'array', 'object']]);
-        return is_string($args[0]) ? mb_strlen($args[0], 'UTF-8') : count((array) $args[0]);
+        $this->validateArity('length', count($args), 1);
+        $this->validateType('length:0', $args[0], ['string', 'array', 'object']);
+        return is_string($args[0])
+            ? mb_strlen($args[0], 'UTF-8')
+            : count($args[0] instanceof \Countable ? $args[0] : (array) $args[0]);
     }
 
     private function fn_max(array $args)
@@ -316,7 +319,7 @@ class FnDispatcher
     private function fn_values(array $args)
     {
         $this->validate('values', $args, [['array', 'object']]);
-        return array_values((array) $args[0]);
+        return array_values($args[0]);
     }
 
     private function fn_merge(array $args)
@@ -330,7 +333,7 @@ class FnDispatcher
         $arrays = [];
         foreach ($args as $index => $arg) {
             $this->validateType("merge:{$index}", $arg, ['array', 'object']);
-            $arrays[] = (array) $arg;
+            $arrays[] = Utils::toArray($arg);
         }
 
         return call_user_func_array('array_replace', $arrays);
@@ -375,7 +378,7 @@ class FnDispatcher
         }
     }
 
-    private function validate($from, $args, $types = [])
+    private function validate($from, array &$args, $types = [])
     {
         $this->validateArity($from, count($args), count($types));
         foreach ($args as $index => $value) {
@@ -383,6 +386,12 @@ class FnDispatcher
                 continue;
             }
             $this->validateType("{$from}:{$index}", $value, $types[$index]);
+            if (is_object($value)
+                && $types[$index][0] != 'any'
+                && (Utils::isArray($value) || Utils::isObject($value))
+            ) {
+                $args[$index] = Utils::toArray($value);
+            }
         }
     }
 
@@ -390,7 +399,7 @@ class FnDispatcher
     {
         if ($types[0] == 'any'
             || in_array(Utils::type($value), $types)
-            || ($value === [] && in_array('object', $types))
+            || (in_array('object', $types) && Utils::isObject($value))
         ) {
             return;
         }

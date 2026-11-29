@@ -140,11 +140,13 @@ class UtilsTest extends TestCase
             [1, true],
             ['a', true],
             [[0], true],
+            [new \ArrayObject([0]), true],
             [(object) ['a' => 1], true],
             [null, false],
             [false, false],
             ['', false],
             [[], false],
+            [new \ArrayObject(), false],
             [new \stdClass(), false],
         ];
     }
@@ -155,6 +157,22 @@ class UtilsTest extends TestCase
     public function testChecksTruthiness($given, bool $result): void
     {
         $this->assertSame($result, Utils::isTruthy($given));
+    }
+
+    public function testGetsElementsAsArray(): void
+    {
+        $this->assertSame([1, 2], Utils::toArray([1, 2]));
+        $this->assertSame(['a' => 1], Utils::toArray((object) ['a' => 1]));
+        $this->assertSame(['a' => 1], Utils::toArray(new \ArrayObject(['a' => 1])));
+        $this->assertSame([1, 2], Utils::toArray(new \ArrayIterator([1, 2])));
+    }
+
+    public function testThrowsWhenElementsCannotBeListed(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unable to list the elements of ' . _TestClass::class);
+
+        Utils::toArray(new _TestClass());
     }
 
     public function testHasStableSort(): void

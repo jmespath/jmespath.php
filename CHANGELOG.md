@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2.11.0 - Upcoming
+
+* Fixed functions, projections and equality to read array-like objects by their elements.
+* Fixed list functions and flatten to accept array-like objects.
+* Fixed empty array-like objects to be falsy.
+* Changed array-like objects that are not Traversable to error when their elements are listed.
+
 ## 2.10.0 - 2026-11-17
 
 * Added PHP 8.6 support.
