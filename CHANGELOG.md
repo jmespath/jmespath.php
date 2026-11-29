@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 2.11.0 - Upcoming
+## 2.11.0 - 2026-11-29
 
 * Fixed functions, projections and equality to read array-like objects by their elements.
 * Fixed list functions and flatten to accept array-like objects.
