@@ -16,8 +16,22 @@ class FnDispatcherTest extends TestCase
         $std = new \stdClass();
         $std->foo = 'bar';
         $this->assertEquals('{"foo":"bar"}', $fn('to_string', [$std]));
+        $this->assertEquals('[1,2]', $fn('to_string', [new \ArrayObject([1, 2])]));
+        $this->assertEquals('{"foo":[1,2]}', $fn('to_string', [new \ArrayObject(['foo' => new \ArrayObject([1, 2])])]));
+        $this->assertEquals('{"0":[[1,2]]}', $fn('to_string', [(object) [[new \ArrayObject([1, 2])]]]));
+        $this->assertEquals('[1,2]', $fn('to_string', [new _TestStringArrayObject([1, 2])]));
         $this->assertEquals('foo', $fn('to_string', [new _TestStringClass()]));
         $this->assertEquals('"foo"', $fn('to_string', [new _TestJsonStringClass()]));
+    }
+
+    public function testToStringEncodesWhatJsonEncodes(): void
+    {
+        $fn = new FnDispatcher();
+        $list = $original = new \ArrayObject([1, 2]);
+        $this->assertEquals('[[1,2],"tail"]', $fn('to_string', [[&$list, 'tail']]));
+        $this->assertSame($original, $list);
+        $this->assertEquals('["foo"]', $fn('to_string', [[new _TestJsonStdClass()]]));
+        $this->assertEquals('{"list":[1,2]}', $fn('to_string', [new _TestPrivateStorage()]));
     }
 
     public function testMergeAcceptsStdClassObjects(): void
@@ -381,6 +395,14 @@ class _TestStringClass
     }
 }
 
+class _TestStringArrayObject extends \ArrayObject
+{
+    public function __toString(): string
+    {
+        return 'foo';
+    }
+}
+
 class _TestJsonStringClass implements \JsonSerializable
 {
     public function __toString(): string
@@ -391,6 +413,55 @@ class _TestJsonStringClass implements \JsonSerializable
     public function jsonSerialize(): string
     {
         return 'foo';
+    }
+}
+
+class _TestJsonStdClass extends \stdClass implements \JsonSerializable
+{
+    public $list;
+
+    public function __construct()
+    {
+        $this->list = new \ArrayObject([1, 2]);
+    }
+
+    public function jsonSerialize(): string
+    {
+        return 'foo';
+    }
+}
+
+class _TestPrivateStorage extends \stdClass
+{
+    public $list;
+    private $storage;
+
+    public function __construct()
+    {
+        $this->list = new \ArrayObject([1, 2]);
+        $this->storage = new _TestUnlistable();
+    }
+}
+
+class _TestUnlistable implements \ArrayAccess, \Countable
+{
+    public function offsetExists($offset): bool
+    {
+        return false;
+    }
+
+    #[\ReturnTypeWillChange]
+    public function offsetGet($offset)
+    {
+        return null;
+    }
+
+    public function offsetSet($offset, $value): void {}
+    public function offsetUnset($offset): void {}
+
+    public function count(): int
+    {
+        return 0;
     }
 }
 
