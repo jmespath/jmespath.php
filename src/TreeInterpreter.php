@@ -106,8 +106,12 @@ class TreeInterpreter
                         }
                 }
 
+                if (!is_array($left)) {
+                    $left = Utils::toArray($left);
+                }
+
                 $collected = [];
-                foreach ((array) $left as $val) {
+                foreach ($left as $val) {
                     $result = $this->dispatch($node['children'][1], $val);
                     if ($result !== null) {
                         $collected[] = $result;
@@ -124,12 +128,22 @@ class TreeInterpreter
                     return null;
                 }
 
+                if (!is_array($value)) {
+                    $value = Utils::toArray($value);
+                }
+
                 $merged = [];
                 foreach ($value as $values) {
                     // Only merge up arrays lists and not hashes
-                    if (is_array($values) && array_key_exists(0, $values)) {
-                        $merged = array_merge($merged, $values);
-                    } elseif ($values !== $skipElement) {
+                    if (is_array($values)) {
+                        if (array_key_exists(0, $values)) {
+                            $merged = array_merge($merged, $values);
+                        } elseif ($values !== $skipElement) {
+                            $merged[] = $values;
+                        }
+                    } elseif ($values instanceof \ArrayAccess && Utils::isArray($values)) {
+                        $merged = array_merge($merged, Utils::toArray($values));
+                    } else {
                         $merged[] = $values;
                     }
                 }

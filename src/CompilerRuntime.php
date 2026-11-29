@@ -14,7 +14,7 @@ namespace JmesPath;
  */
 class CompilerRuntime
 {
-    const CACHE_VERSION = 7;
+    const CACHE_VERSION = 8;
 
     private $parser;
     private $compiler;

@@ -25,6 +25,8 @@ class Utils
             return $value === 0 || $value === 0.0 || $value === '0';
         } elseif ($value instanceof \stdClass) {
             return (bool) get_object_vars($value);
+        } elseif ($value instanceof \Countable && $value instanceof \ArrayAccess) {
+            return count($value) != 0;
         } else {
             return true;
         }
@@ -120,6 +122,33 @@ class Utils
     }
 
     /**
+     * Gets the elements of a JMESPath array or object as a PHP array.
+     * Array-like values are read through their iterator, because casting
+     * them gives their properties rather than their elements.
+     *
+     * @param mixed $value Array, stdClass or traversable array-like value
+     *
+     * @return array
+     * @throws \InvalidArgumentException when the elements cannot be listed.
+     */
+    public static function toArray($value)
+    {
+        if (is_array($value)) {
+            return $value;
+        } elseif ($value instanceof \stdClass) {
+            return (array) $value;
+        } elseif ($value instanceof \Traversable) {
+            return iterator_to_array($value);
+        }
+
+        throw new \InvalidArgumentException(
+            'Unable to list the elements of '
+            . (is_object($value) ? get_class($value) : gettype($value))
+            . '. Array-like objects must be Traversable'
+        );
+    }
+
+    /**
      * JSON-semantic equality: one number type, structural comparison for arrays
      * and objects, and no object key-order sensitivity.
      * Empty arrays and empty objects compare equal because PHP cannot represent
@@ -138,8 +167,8 @@ class Utils
         if ($typeA !== $typeB) {
             return ($typeA === 'array' || $typeA === 'object')
                 && ($typeB === 'array' || $typeB === 'object')
-                && (array) $a === []
-                && (array) $b === [];
+                && !self::isTruthy($a)
+                && !self::isTruthy($b);
         }
 
         if ($typeA === 'number') {
@@ -147,8 +176,12 @@ class Utils
         }
 
         if ($typeA === 'array' || $typeA === 'object') {
-            $a = (array) $a;
-            $b = (array) $b;
+            if (!is_array($a)) {
+                $a = self::toArray($a);
+            }
+            if (!is_array($b)) {
+                $b = self::toArray($b);
+            }
 
             if (count($a) !== count($b)) {
                 return false;
