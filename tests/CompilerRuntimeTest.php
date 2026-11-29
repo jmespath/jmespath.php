@@ -361,12 +361,14 @@ class CompilerRuntimeTest extends TestCase
         $data = [
             'lists' => new _TestArrayLike([new _TestArrayLike([1, 2]), [3], new _TestArrayLike(), 4]),
             'hashes' => new _TestArrayLike([$hash]),
+            'mixed' => [1, $hash, [], [2, 3], 4, 5, new _TestArrayLike([6]), 7],
         ];
 
         try {
             foreach ([new AstRuntime(), new CompilerRuntime($dir)] as $runtime) {
                 $this->assertSame([1, 2, 3, 4], $runtime('lists[]', $data));
                 $this->assertSame([$hash], $runtime('hashes[]', $data));
+                $this->assertSame([1, $hash, 2, 3, 4, 5, 6, 7], $runtime('mixed[]', $data));
             }
         } finally {
             $this->removeTempDir($dir);
