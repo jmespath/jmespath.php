@@ -132,23 +132,36 @@ class TreeInterpreter
                     $value = Utils::toArray($value);
                 }
 
-                $merged = [];
+                $lists = [];
+                $run = [];
                 foreach ($value as $values) {
                     // Only merge up arrays lists and not hashes
                     if (is_array($values)) {
-                        if (array_key_exists(0, $values)) {
-                            $merged = array_merge($merged, $values);
-                        } elseif ($values !== $skipElement) {
-                            $merged[] = $values;
+                        if (!array_key_exists(0, $values)) {
+                            if ($values !== $skipElement) {
+                                $run[] = $values;
+                            }
+                            continue;
                         }
                     } elseif ($values instanceof \ArrayAccess && Utils::isArray($values)) {
-                        $merged = array_merge($merged, Utils::toArray($values));
+                        $values = Utils::toArray($values);
                     } else {
-                        $merged[] = $values;
+                        $run[] = $values;
+                        continue;
                     }
-                }
 
-                return $merged;
+                    if ($run !== []) {
+                        $lists[] = $run;
+                        $run = [];
+                    }
+                    $lists[] = $values;
+                }
+                if ($lists === []) {
+                    return $run;
+                }
+                $lists[] = $run;
+
+                return array_merge(...$lists);
 
             case 'literal':
                 return $node['value'];

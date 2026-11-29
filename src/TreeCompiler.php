@@ -335,7 +335,8 @@ class TreeCompiler
     private function visit_flatten(array $node)
     {
         $this->dispatch($node['children'][0]);
-        $merged = $this->makeVar('merged');
+        $lists = $this->makeVar('lists');
+        $run = $this->makeVar('run');
         $val = $this->makeVar('val');
 
         $this
@@ -347,33 +348,43 @@ class TreeCompiler
             ->write('} else {')
                 ->indent()
                 ->write('if (!is_array($value)) { $value = Utils::toArray($value); }')
-                ->write('%s = [];', $merged)
+                ->write('%s = [];', $lists)
+                ->write('%s = [];', $run)
                 ->write('foreach ($value as %s) {', $val)
                     ->indent()
                     ->write('if (is_array(%s)) {', $val)
                         ->indent()
-                        ->write('if (array_key_exists(0, %s)) {', $val)
+                        ->write('if (!array_key_exists(0, %s)) {', $val)
                             ->indent()
-                            ->write('%s = array_merge(%s, %s);', $merged, $merged, $val)
-                            ->outdent()
-                        ->write('} elseif (%s !== []) {', $val)
-                            ->indent()
-                            ->write('%s[] = %s;', $merged, $val)
+                            ->write('if (%s !== []) { %s[] = %s; }', $val, $run, $val)
+                            ->write('continue;')
                             ->outdent()
                         ->write('}')
                         ->outdent()
                     ->write('} elseif (%s instanceof \\ArrayAccess && Utils::isArray(%s)) {', $val, $val)
                         ->indent()
-                        ->write('%s = array_merge(%s, Utils::toArray(%s));', $merged, $merged, $val)
+                        ->write('%s = Utils::toArray(%s);', $val, $val)
                         ->outdent()
                     ->write('} else {')
                         ->indent()
-                        ->write('%s[] = %s;', $merged, $val)
+                        ->write('%s[] = %s;', $run, $val)
+                        ->write('continue;')
                         ->outdent()
                     ->write('}')
+                    ->write('if (%s !== []) { %s[] = %s; %s = []; }', $run, $lists, $run, $run)
+                    ->write('%s[] = %s;', $lists, $val)
                     ->outdent()
                 ->write('}')
-                ->write('$value = %s;', $merged)
+                ->write('if (%s === []) {', $lists)
+                    ->indent()
+                    ->write('$value = %s;', $run)
+                    ->outdent()
+                ->write('} else {')
+                    ->indent()
+                    ->write('%s[] = %s;', $lists, $run)
+                    ->write('$value = array_merge(...%s);', $lists)
+                    ->outdent()
+                ->write('}')
                 ->outdent()
             ->write('}');
 

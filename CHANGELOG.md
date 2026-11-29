@@ -7,6 +7,7 @@
 * Fixed empty array-like objects to be falsy.
 * Fixed length() and reverse() to read objects with __toString() as strings.
 * Changed array-like objects that are not Traversable to error when their elements are listed.
+* Improved the performance of flatten on large arrays.
 
 ## 2.10.0 - 2026-11-17
 
