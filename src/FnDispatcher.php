@@ -119,8 +119,8 @@ class FnDispatcher
     {
         $this->validateArity('length', count($args), 1);
         $this->validateType('length:0', $args[0], ['string', 'array', 'object']);
-        return is_string($args[0])
-            ? mb_strlen($args[0], 'UTF-8')
+        return Utils::type($args[0]) === 'string'
+            ? mb_strlen((string) $args[0], 'UTF-8')
             : count($args[0] instanceof \Countable ? $args[0] : (array) $args[0]);
     }
 
@@ -185,11 +185,9 @@ class FnDispatcher
         $this->validate('reverse', $args, [['array', 'string']]);
         if (is_array($args[0])) {
             return array_reverse($args[0]);
-        } elseif (is_string($args[0])) {
-            return implode('', array_reverse(mb_str_split($args[0], 1, 'UTF-8')));
-        } else {
-            throw new \RuntimeException('Cannot reverse provided argument');
         }
+
+        return implode('', array_reverse(mb_str_split((string) $args[0], 1, 'UTF-8')));
     }
 
     private function fn_sum(array $args)

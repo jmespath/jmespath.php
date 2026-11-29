@@ -232,6 +232,15 @@ class FnDispatcherTest extends TestCase
         $this->assertSame($low, $fn('min', [[$low, $high]]));
     }
 
+    public function testLengthAndReverseReadStringableObjectsAsStrings(): void
+    {
+        $fn = new FnDispatcher();
+        $value = new _TestComparableString('héllo');
+
+        $this->assertSame(5, $fn('length', [$value]));
+        $this->assertSame('olléh', $fn('reverse', [$value]));
+    }
+
     public function testSortComparesNumbersNumerically(): void
     {
         $fn = FnDispatcher::getInstance();
