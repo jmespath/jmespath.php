@@ -92,11 +92,9 @@ class Parser
     /**
      * Parses an expression while rbp < lbp.
      *
-     * @param int   $rbp  Right bound precedence
-     *
-     * @return array
+     * @param int $rbp Right bound precedence
      */
-    private function expr($rbp = 0)
+    private function expr(int $rbp = 0): array
     {
         $left = $this->{"nud_{$this->token['type']}"}();
         while ($rbp < self::$bp[$this->token['type']]) {
@@ -106,7 +104,7 @@ class Parser
         return $left;
     }
 
-    private function nud_identifier()
+    private function nud_identifier(): array
     {
         if ($this->isLet()) {
             return $this->parseLet();
@@ -117,7 +115,7 @@ class Parser
         return ['type' => 'field', 'value' => $token['value']];
     }
 
-    private function nud_quoted_identifier()
+    private function nud_quoted_identifier(): array
     {
         $token = $this->token;
         $this->next();
@@ -125,39 +123,39 @@ class Parser
         return ['type' => 'field', 'value' => $token['value']];
     }
 
-    private function nud_variable()
+    private function nud_variable(): array
     {
         $token = $this->token;
         $this->next();
         return ['type' => 'variable', 'value' => $token['value']];
     }
 
-    private function nud_current()
+    private function nud_current(): array
     {
         $this->next();
         return self::$currentNode;
     }
 
-    private function nud_literal()
+    private function nud_literal(): array
     {
         $token = $this->token;
         $this->next();
         return ['type' => 'literal', 'value' => $token['value']];
     }
 
-    private function nud_expref()
+    private function nud_expref(): array
     {
         $this->next();
         return ['type' => T::T_EXPREF, 'children' => [$this->expr(self::$bp[T::T_EXPREF])]];
     }
 
-    private function nud_not()
+    private function nud_not(): array
     {
         $this->next();
         return ['type' => T::T_NOT, 'children' => [$this->expr(self::$bp[T::T_NOT])]];
     }
 
-    private function nud_lparen()
+    private function nud_lparen(): array
     {
         $this->next();
         $result = $this->expr(0);
@@ -168,7 +166,7 @@ class Parser
         return $result;
     }
 
-    private function nud_lbrace()
+    private function nud_lbrace(): array
     {
         static $validKeys = [T::T_QUOTED_IDENTIFIER => true, T::T_IDENTIFIER => true];
         $this->next($validKeys);
@@ -186,22 +184,22 @@ class Parser
         return['type' => 'multi_select_hash', 'children' => $pairs];
     }
 
-    private function nud_flatten()
+    private function nud_flatten(): array
     {
         return $this->led_flatten(self::$currentNode);
     }
 
-    private function nud_filter()
+    private function nud_filter(): array
     {
         return $this->led_filter(self::$currentNode);
     }
 
-    private function nud_star()
+    private function nud_star(): array
     {
         return $this->parseWildcardObject(self::$currentNode);
     }
 
-    private function nud_lbracket()
+    private function nud_lbracket(): array
     {
         $this->next();
         $type = $this->token['type'];
@@ -214,7 +212,7 @@ class Parser
         }
     }
 
-    private function led_lbracket(array $left)
+    private function led_lbracket(array $left): array
     {
         static $nextTypes = [T::T_NUMBER => true, T::T_COLON => true, T::T_STAR => true];
         $this->next($nextTypes);
@@ -230,7 +228,7 @@ class Parser
         }
     }
 
-    private function led_flatten(array $left)
+    private function led_flatten(array $left): array
     {
         $this->next();
 
@@ -244,7 +242,7 @@ class Parser
         ];
     }
 
-    private function led_dot(array $left)
+    private function led_dot(array $left): array
     {
         $this->next(self::$afterDot);
 
@@ -258,7 +256,7 @@ class Parser
         ];
     }
 
-    private function led_or(array $left)
+    private function led_or(array $left): array
     {
         $this->next();
         return [
@@ -267,7 +265,7 @@ class Parser
         ];
     }
 
-    private function led_and(array $left)
+    private function led_and(array $left): array
     {
         $this->next();
         return [
@@ -276,7 +274,7 @@ class Parser
         ];
     }
 
-    private function led_pipe(array $left)
+    private function led_pipe(array $left): array
     {
         $this->next();
         return [
@@ -285,7 +283,7 @@ class Parser
         ];
     }
 
-    private function led_lparen(array $left)
+    private function led_lparen(array $left): array
     {
         if (!isset($left['type'], $left['value']) || $left['type'] !== 'field') {
             throw $this->syntax('Invalid function name');
@@ -310,7 +308,7 @@ class Parser
         ];
     }
 
-    private function led_filter(array $left)
+    private function led_filter(array $left): array
     {
         $this->next();
         $expression = $this->expr();
@@ -334,7 +332,7 @@ class Parser
         ];
     }
 
-    private function led_comparator(array $left)
+    private function led_comparator(array $left): array
     {
         $token = $this->token;
         $this->next();
@@ -346,7 +344,7 @@ class Parser
         ];
     }
 
-    private function parseProjection($bp)
+    private function parseProjection(int $bp): array
     {
         $type = $this->token['type'];
         if (self::$bp[$type] < 10) {
@@ -361,7 +359,7 @@ class Parser
         throw $this->syntax('Syntax error after projection');
     }
 
-    private function parseDot($bp)
+    private function parseDot(int $bp): array
     {
         if ($this->token['type'] == T::T_LBRACKET) {
             $this->next();
@@ -377,7 +375,7 @@ class Parser
         return $this->expr($bp);
     }
 
-    private function parseKeyValuePair()
+    private function parseKeyValuePair(): array
     {
         static $validColon = [T::T_COLON => true];
         $key = $this->token['value'];
@@ -391,7 +389,7 @@ class Parser
         ];
     }
 
-    private function parseLet()
+    private function parseLet(): array
     {
         static $validVariable = [T::T_VARIABLE => true];
         static $validAssign = [T::T_ASSIGN => true];
@@ -424,7 +422,7 @@ class Parser
         ];
     }
 
-    private function parseWildcardObject(?array $left = null)
+    private function parseWildcardObject(?array $left = null): array
     {
         $this->next();
 
@@ -438,7 +436,7 @@ class Parser
         ];
     }
 
-    private function parseWildcardArray(?array $left = null)
+    private function parseWildcardArray(?array $left = null): array
     {
         static $getRbracket = [T::T_RBRACKET => true];
         $this->next($getRbracket);
@@ -457,7 +455,7 @@ class Parser
     /**
      * Parses an array index expression (e.g., [0], [1:2:3]
      */
-    private function parseArrayIndexExpression()
+    private function parseArrayIndexExpression(): array
     {
         static $matchNext = [
             T::T_NUMBER   => true,
@@ -503,7 +501,7 @@ class Parser
         ];
     }
 
-    private function parseMultiSelectList()
+    private function parseMultiSelectList(): array
     {
         $nodes = [];
 
@@ -519,12 +517,12 @@ class Parser
         return ['type' => 'multi_select_list', 'children' => $nodes];
     }
 
-    private function syntax($msg)
+    private function syntax($msg): SyntaxErrorException
     {
         return new SyntaxErrorException($msg, $this->token, $this->expression);
     }
 
-    private function isLet()
+    private function isLet(): bool
     {
         // "let" is only a keyword before a variable; elsewhere it is a field.
         return $this->token['type'] === T::T_IDENTIFIER
@@ -532,14 +530,14 @@ class Parser
             && $this->lookahead() === T::T_VARIABLE;
     }
 
-    private function lookahead()
+    private function lookahead(): string
     {
         return (!isset($this->tokens[$this->tpos + 1]))
             ? T::T_EOF
             : $this->tokens[$this->tpos + 1]['type'];
     }
 
-    private function next(?array $match = null)
+    private function next(?array $match = null): void
     {
         if (!isset($this->tokens[$this->tpos + 1])) {
             $this->token = self::$nullToken;
@@ -552,7 +550,7 @@ class Parser
         }
     }
 
-    private function assertNotToken($type)
+    private function assertNotToken(string $type): void
     {
         if ($this->token['type'] == $type) {
             throw $this->syntax("Token {$this->tpos} not allowed to be $type");

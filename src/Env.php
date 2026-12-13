@@ -36,10 +36,8 @@ final class Env
     /**
      * Creates a JMESPath runtime based on environment variables and extensions
      * available on a system.
-     *
-     * @return callable
      */
-    public static function createRuntime()
+    public static function createRuntime(): callable
     {
         switch ($compileDir = self::getEnvVariable(self::COMPILE_DIR)) {
             case false: return new AstRuntime();
@@ -54,7 +52,7 @@ final class Env
      *
      * @return int Returns the number of deleted files.
      */
-    public static function cleanCompileDir()
+    public static function cleanCompileDir(): int
     {
         $total = 0;
         $compileDir = self::getEnvVariable(self::COMPILE_DIR);
